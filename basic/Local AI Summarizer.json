@@ -1,0 +1,92 @@
+{
+  "name": "Local AI Summarizer",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "summarize",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "75b09b42-e3c6-4309-b633-6c8af00fca03",
+      "name": "Webhook1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        368,
+        -240
+      ],
+      "webhookId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    },
+    {
+      "parameters": {
+        "prompt": "={{ \n  $json.body?.text \n  ?? $json.text \n  ?? $json.query?.text \n  ?? 'No input text received'\n}}"
+      },
+      "id": "51ce55e5-71c5-4fc3-ad37-e50a44c2778a",
+      "name": "Summarize1",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.2,
+      "position": [
+        624,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "model": "qwen3.5:4b",
+        "options": {}
+      },
+      "id": "6410c56e-e059-42cd-8e4b-698b04fb0971",
+      "name": "Ollama Model1",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        624,
+        -48
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "YHCIOJ9ekHyhTOZb",
+          "name": "Ollama account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Summarize1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "951c264d-8077-4526-92e3-cd1d2ecd9e18",
+  "meta": {
+    "instanceId": "484bc3b8c5843ca7e135bd5c8386804954924eb85828ef8c7b213fecf539339e"
+  },
+  "nodeGroups": [],
+  "id": "BftFkFUTZkECWxp5",
+  "tags": []
+}

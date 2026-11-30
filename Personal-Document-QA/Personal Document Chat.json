@@ -1,0 +1,405 @@
+{
+  "name": "02 - Personal Document Chat (starter)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "96420120-836c-4785-831b-d13701f2d7da",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "fileSelector": "=/documents/**/*.pdf",
+        "options": {}
+      },
+      "id": "c72ec36d-2ba9-4994-8854-9207eb80b215",
+      "name": "Read PDFs from folder",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {
+          "keepSource": true
+        }
+      },
+      "id": "69cdb66d-64b1-4be0-a9ac-846cc4eeab23",
+      "name": "Extract PDF text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputItems = $input.all();\nconst output = [];\nconst chunkSize = 1200, overlap = 200;\nfor (const item of inputItems) {\n  const text = item.json.text ?? item.json.extractedText ?? '';\n  const fileName = item.binary?.data?.fileName ?? item.json.fileName ?? item.json.filename ?? 'unknown.pdf';\n  for (let start = 0, n = 0; start < text.length; start += chunkSize - overlap, n++) {\n    const chunk = text.slice(start, start + chunkSize).trim();\n    if (!chunk) continue;\n    let h = 2166136261;\n    const s = `${fileName}:${n}`;\n    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }\n    const a = (h >>> 0).toString(16).padStart(8, '0');\n    const b = (Math.imul(h ^ 0x9e3779b9, 2246822519) >>> 0).toString(16).padStart(8, '0');\n    const c = (Math.imul(h ^ 0x85ebca6b, 3266489917) >>> 0).toString(16).padStart(8, '0');\n    const d = (Math.imul(h ^ 0xc2b2ae35, 668265263) >>> 0).toString(16).padStart(8, '0');\n    const id = `${a}-${b.slice(0,4)}-4${c.slice(1,4)}-a${d.slice(1,4)}-${(a+b+c+d).slice(0,12)}`;\n    output.push({ json: { text: chunk, filename: fileName, chunk_index: n, point_id: id } });\n  }\n}\nreturn output;"
+      },
+      "id": "c7009abb-d9e1-4a55-986c-ed35843f4ac1",
+      "name": "Split into chunks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/embed",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'nomic-embed-text', input: $json.text }) }}",
+        "options": {
+          "response": {
+            "response": {}
+          }
+        }
+      },
+      "id": "a44bb192-3a2b-4d2e-b7fe-eb874e9ebdc8",
+      "name": "Create embedding",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const source = $('Split into chunks').item.json;\nconst vector = $json.embeddings?.[0] ?? $json.embedding;\nif (!Array.isArray(vector) || vector.length !== 768) {\n  throw new Error('Expected 768-dimensional nomic-embed-text embedding; check Ollama model.');\n}\nreturn { json: { point: {\n  id: source.point_id,\n  vector,\n  payload: {\n    text: source.text,\n    filename: source.filename,\n    chunk_index: source.chunk_index\n  }\n}}};"
+      },
+      "id": "50563fbd-7b92-462b-ac12-e2054a55cf20",
+      "name": "Prepare Qdrant point",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "http://qdrant:6333/collections/documents/points",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ points: [$json.point] }) }}",
+        "options": {}
+      },
+      "id": "0f8d3e6c-db1f-4376-9fd6-4c288e1e6e5a",
+      "name": "Upsert into Qdrant",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1328,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "public": true,
+        "initialMessages": "Hi! Upload PDFs into the documents folder. Ask me questions about them.",
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "6b47e235-b5f4-43d2-ba1d-08a660aaf9d4",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        1408,
+        240
+      ],
+      "webhookId": "9b4f4c8b-2c9d-4f62-b2fb-000000000011"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/embed",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'nomic-embed-text', input: $json.chatInput }) }}",
+        "options": {}
+      },
+      "id": "c88447dc-d536-430f-850a-85e3cff31d2d",
+      "name": "Embed question",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1664,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://qdrant:6333/collections/documents/points/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ vector: $json.embeddings[0], limit: 5, with_payload: true }) }}",
+        "options": {}
+      },
+      "id": "cf58ec3e-74d4-493e-ad52-d9d266a7a40c",
+      "name": "Search Qdrant",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1904,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const hits = $json.result ?? [];\nconst question = $('When chat message received').first().json.chatInput ?? '';\nconst context = hits.map((hit, i) => {\n  const p = hit.payload ?? {};\n  return `[${i+1}] Source: ${p.filename ?? 'unknown'} | Chunk: ${p.chunk_index ?? '?'} | Score: ${hit.score ?? '?'}\\n${p.text ?? ''}`;\n}).join('\\n\\n');\nconst prompt = `You are a private document Q&A assistant. Answer using ONLY the context below. If the answer is not supported by the context, say: \"I couldn't find this information in the uploaded documents.\" Do not invent facts. Cite source filenames in your answer.\\n\\nCONTEXT:\\n${context || '(No matching document chunks found.)'}\\n\\nQUESTION:\\n${question}\\n\\nANSWER:`;\nreturn { json: { prompt, question, sources: hits.map(h => h.payload?.filename).filter(Boolean) } };"
+      },
+      "id": "a1f72cf1-defb-45e2-8af5-60ebf412f26b",
+      "name": "Build grounded prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2144,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/generate",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'qwen3.5:4b', prompt: $json.prompt, stream: false }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "cbc8567e-7157-45ed-bf81-20a345417082",
+      "name": "Generate answer with Qwen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2384,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const answer = $json.response ?? 'No answer was generated.';\nreturn { json: { output: answer } };"
+      },
+      "id": "bfbadc08-e828-4807-8ed2-15d45f80a020",
+      "name": "Return chat answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2624,
+        240
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Read PDFs from folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDFs from folder": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF text": {
+      "main": [
+        [
+          {
+            "node": "Split into chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split into chunks": {
+      "main": [
+        [
+          {
+            "node": "Create embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create embedding": {
+      "main": [
+        [
+          {
+            "node": "Prepare Qdrant point",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Qdrant point": {
+      "main": [
+        [
+          {
+            "node": "Upsert into Qdrant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Embed question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed question": {
+      "main": [
+        [
+          {
+            "node": "Search Qdrant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Qdrant": {
+      "main": [
+        [
+          {
+            "node": "Build grounded prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build grounded prompt": {
+      "main": [
+        [
+          {
+            "node": "Generate answer with Qwen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate answer with Qwen": {
+      "main": [
+        [
+          {
+            "node": "Return chat answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0fbc6b89-18bc-4737-8e32-b645ac9726f1",
+  "meta": {
+    "instanceId": "484bc3b8c5843ca7e135bd5c8386804954924eb85828ef8c7b213fecf539339e"
+  },
+  "nodeGroups": [],
+  "id": "lbLsrFwBMY3ebs2j",
+  "tags": []
+}

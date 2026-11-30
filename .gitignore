@@ -1,0 +1,27 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local documents and service data
+Personal-Document-QA/documents/*
+!Personal-Document-QA/documents/.gitkeep
+**/ollama-data/
+**/qdrant-data/
+**/postgres-data/
+*.log
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

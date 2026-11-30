@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300" role="img" aria-labelledby="title desc">
+  <title id="title">x402 plus Ollama workflow</title>
+  <desc id="desc">An HTTP request and payment header are checked, payment is simulated and submitted, and successful requests are sent to Ollama.</desc>
+  <rect width="1000" height="300" rx="18" fill="#f5f7fb"/>
+  <text x="40" y="46" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#172033">x402-gated local inference</text>
+  <g font-family="Segoe UI, Arial, sans-serif" text-anchor="middle">
+    <rect x="35" y="105" width="165" height="92" rx="14" fill="#fff" stroke="#7c3aed" stroke-width="2"/>
+    <text x="117" y="143" font-size="16" font-weight="700" fill="#172033">Request</text>
+    <text x="117" y="168" font-size="13" fill="#596579">query + x-payment</text>
+    <rect x="255" y="105" width="175" height="92" rx="14" fill="#fff" stroke="#d97706" stroke-width="2"/>
+    <text x="342" y="143" font-size="16" font-weight="700" fill="#172033">Validate</text>
+    <text x="342" y="168" font-size="13" fill="#596579">Decode and simulate</text>
+    <rect x="485" y="105" width="175" height="92" rx="14" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+    <text x="572" y="143" font-size="16" font-weight="700" fill="#172033">Settle</text>
+    <text x="572" y="168" font-size="13" fill="#596579">1Shot payment node</text>
+    <rect x="715" y="105" width="165" height="92" rx="14" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+    <text x="797" y="143" font-size="16" font-weight="700" fill="#172033">Ollama</text>
+    <text x="797" y="168" font-size="13" fill="#596579">Local inference</text>
+  </g>
+  <g fill="none" stroke="#64748b" stroke-width="3">
+    <path d="M205 151h45"/>
+    <path d="M435 151h45"/>
+    <path d="M665 151h45"/>
+  </g>
+  <g fill="#64748b">
+    <path d="m250 144 12 7-12 7z"/>
+    <path d="m480 144 12 7-12 7z"/>
+    <path d="m710 144 12 7-12 7z"/>
+  </g>
+  <text x="500" y="250" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#596579">Inference runs only after the configured payment flow succeeds</text>
+</svg>
